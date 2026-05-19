@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GRIDLOCK — Smart City Deadlock Visualizer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Sora:wght@300;400;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box;}
+  :root{
+    --bg:#050a10;--cyan:#00d4ff;--red:#ff3b3b;--green:#00e676;--violet:#7c6ff7;
+    --text:#e0eaf5;--muted:#6a8099;--border:rgba(0,212,255,0.15);--glass:rgba(10,18,32,0.85);
+  }
+  body{background:var(--bg);color:var(--text);font-family:'Sora',sans-serif;min-height:100vh;overflow-x:hidden;}
+  body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,255,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,255,0.03) 1px,transparent 1px);background-size:40px 40px;pointer-events:none;z-index:0;}
+
+  /* NAV */
+  nav{position:fixed;top:0;left:0;right:0;z-index:100;backdrop-filter:blur(16px);background:rgba(5,10,16,0.9);border-bottom:1px solid var(--border);padding:0 2rem;height:60px;display:flex;align-items:center;justify-content:space-between;}
+  .logo{font-size:1.2rem;font-weight:800;color:var(--cyan);letter-spacing:0.15em;display:flex;align-items:center;gap:8px;cursor:pointer;}
+  .logo-icon{width:28px;height:28px;border:2px solid var(--cyan);display:grid;grid-template-columns:1fr 1fr;gap:2px;padding:4px;border-radius:4px;}
+  .logo-icon span{background:var(--cyan);border-radius:1px;display:block;}
+  .logo-icon span:nth-child(3){opacity:0.4;}
+  .nav-links{display:flex;gap:0.2rem;}
+  .nav-btn{background:none;border:none;color:var(--muted);font-family:'Sora',sans-serif;font-size:0.75rem;font-weight:600;letter-spacing:0.07em;padding:6px 12px;border-radius:6px;cursor:pointer;transition:all 0.2s;text-transform:uppercase;}
+  .nav-btn:hover{color:var(--text);background:rgba(0,212,255,0.07);}
+  .nav-btn.active{color:var(--cyan);background:rgba(0,212,255,0.1);}
+
+  /* PAGES */
+  .page{display:none;padding-top:60px;min-height:100vh;position:relative;z-index:1;}
+  .page.active{display:block;}
+
+  /* HOME */
+  .hero{min-height:calc(100vh - 60px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2rem;}
+  .hero-badge{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:100px;padding:6px 16px;font-size:0.7rem;letter-spacing:0.12em;color:var(--cyan);text-transform:uppercase;margin-bottom:2rem;background:rgba(0,212,255,0.05);}
+  .badge-dot{width:6px;height:6px;background:var(--green);border-radius:50%;animation:pulse 2s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:0.4;transform:scale(0.8);}}
+  .hero h1{font-size:clamp(2.4rem,5.5vw,4.8rem);font-weight:800;line-height:1.05;letter-spacing:-0.02em;margin-bottom:1.5rem;}
+  .hero h1 .line1{display:block;color:var(--text);}
+  .hero h1 .line2{display:block;color:var(--cyan);}
+  .hero p{font-size:1rem;color:var(--muted);max-width:540px;line-height:1.7;margin-bottom:2.5rem;font-weight:300;}
+  .btn-row{display:flex;gap:1rem;flex-wrap:wrap;justify-content:center;}
+  .btn-primary{background:var(--cyan);color:#050a10;border:none;font-family:'Sora',sans-serif;font-weight:700;font-size:0.82rem;letter-spacing:0.06em;padding:12px 26px;border-radius:8px;cursor:pointer;transition:all 0.2s;text-transform:uppercase;}
+  .btn-primary:hover{background:#00b8d9;transform:translateY(-1px);}
+  .btn-ghost{background:none;color:var(--cyan);border:1px solid var(--border);font-family:'Sora',sans-serif;font-weight:600;font-size:0.82rem;letter-spacing:0.06em;padding:12px 26px;border-radius:8px;cursor:pointer;transition:all 0.2s;text-transform:uppercase;}
+  .btn-ghost:hover{background:rgba(0,212,255,0.08);border-color:var(--cyan);}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;max-width:680px;margin:3rem auto 0;padding:0 1rem;}
+  .stat{border:1px solid var(--border);border-radius:12px;padding:1.5rem;text-align:center;background:rgba(0,212,255,0.03);}
+  .stat-num{font-size:2rem;font-weight:800;color:var(--cyan);display:block;}
+  .stat-label{font-size:0.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.1em;margin-top:4px;display:block;}
+  .section{max-width:1080px;margin:0 auto;padding:4rem 2rem;}
+  .section-title{font-size:0.7rem;text-transform:uppercase;letter-spacing:0.15em;color:var(--cyan);margin-bottom:1rem;}
+  .section-h2{font-size:1.9rem;font-weight:700;margin-bottom:1rem;line-height:1.2;}
+  .section-p{color:var(--muted);font-size:0.92rem;line-height:1.7;max-width:520px;}
+  .divider{border:none;border-top:1px solid var(--border);margin:3rem 0;}
+  .city-area{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center;margin-top:2rem;}
+  .conditions-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1rem;margin-top:2rem;}
+  .cond-card{border:1px solid var(--border);border-radius:12px;padding:1.4rem;background:var(--glass);backdrop-filter:blur(8px);transition:all 0.3s;}
+  .cond-card:hover{border-color:var(--cyan);background:rgba(0,212,255,0.06);transform:translateY(-2px);}
+  .cond-num{font-size:0.62rem;color:var(--cyan);font-family:'JetBrains Mono',monospace;margin-bottom:0.5rem;opacity:0.7;}
+  .cond-icon{font-size:1.7rem;margin-bottom:0.7rem;}
+  .cond-card h3{font-size:0.92rem;font-weight:700;margin-bottom:0.4rem;}
+  .cond-card p{font-size:0.78rem;color:var(--muted);line-height:1.6;}
+
+  /* SIMULATOR */
+  .sim-layout{display:grid;grid-template-columns:1fr 370px;gap:1.5rem;padding:2rem;max-width:1280px;margin:0 auto;}
+  @media(max-width:900px){.sim-layout{grid-template-columns:1fr;}}
+  .panel{border:1px solid var(--border);border-radius:14px;background:var(--glass);backdrop-filter:blur(12px);}
+  .panel-head{padding:0.9rem 1.2rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;}
+  .panel-title{font-size:0.7rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--cyan);font-weight:700;}
+  .panel-body{padding:1.2rem;}
+  #simCanvas{width:100%;border-radius:10px;background:rgba(5,10,16,0.9);display:block;}
+  .ctrl-group{margin-bottom:1rem;}
+  .ctrl-label{font-size:0.68rem;text-transform:uppercase;letter-spacing:0.1em;color:var(--muted);margin-bottom:6px;display:block;}
+  select{width:100%;background:rgba(0,212,255,0.05);border:1px solid var(--border);color:var(--text);font-family:'Sora',sans-serif;font-size:0.8rem;padding:8px 10px;border-radius:8px;outline:none;}
+  select:focus{border-color:var(--cyan);}
+  select option{background:#0a1220;}
+  input[type=range]{width:100%;accent-color:var(--cyan);}
+  .speed-row{display:flex;justify-content:space-between;font-size:0.65rem;color:var(--muted);margin-top:4px;}
+  .sim-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:1rem;}
+  .sim-btn{border:1px solid var(--border);background:rgba(0,212,255,0.06);color:var(--cyan);font-family:'Sora',sans-serif;font-size:0.73rem;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;padding:9px;border-radius:8px;cursor:pointer;transition:all 0.2s;}
+  .sim-btn:hover{background:rgba(0,212,255,0.14);}
+  .sim-btn.run{grid-column:1/-1;background:var(--cyan);color:#050a10;border-color:var(--cyan);}
+  .sim-btn.run:hover{background:#00b8d9;}
+  .sim-btn.danger{background:rgba(255,59,59,0.1);color:var(--red);border-color:rgba(255,59,59,0.3);}
+  .sim-btn.danger:hover{background:rgba(255,59,59,0.2);}
+  .log{font-family:'JetBrains Mono',monospace;font-size:0.7rem;line-height:1.8;max-height:200px;overflow-y:auto;background:rgba(5,10,16,0.9);border-radius:8px;padding:12px;color:#7adfbb;border:1px solid var(--border);}
+  .log .err{color:var(--red);}
+  .log .warn{color:#ffcc44;}
+  .log .info{color:var(--cyan);}
+  .log .ok{color:var(--green);}
+  #dlAlert{display:none;background:rgba(255,59,59,0.1);border:1px solid rgba(255,59,59,0.35);border-radius:10px;padding:1rem 1.2rem;margin-bottom:1rem;}
+  #dlAlert.show{display:block;animation:flashIn 0.4s ease;}
+  @keyframes flashIn{from{opacity:0;transform:translateY(-8px);}to{opacity:1;transform:translateY(0);}}
+  .alert-head{font-size:0.78rem;font-weight:700;color:var(--red);letter-spacing:0.05em;margin-bottom:4px;}
+  .alert-body{font-size:0.73rem;color:rgba(255,59,59,0.75);}
+  .fix-btns{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
+  .fix-btn{background:none;border:1px solid rgba(255,59,59,0.35);color:var(--red);font-family:'Sora',sans-serif;font-size:0.68rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;padding:6px 12px;border-radius:6px;cursor:pointer;transition:all 0.2s;}
+  .fix-btn:hover{background:rgba(255,59,59,0.15);}
+
+  /* RAG */
+  .rag-layout{display:grid;grid-template-columns:1fr 330px;gap:1.5rem;padding:2rem;max-width:1180px;margin:0 auto;}
+  @media(max-width:800px){.rag-layout{grid-template-columns:1fr;}}
+  #ragCanvas{width:100%;background:rgba(5,10,16,0.9);border-radius:10px;border:1px solid var(--border);display:block;cursor:crosshair;}
+  .algo-tabs{display:flex;gap:4px;margin-bottom:1.2rem;}
+  .algo-tab{background:none;border:1px solid var(--border);color:var(--muted);font-family:'Sora',sans-serif;font-size:0.7rem;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;padding:7px 13px;border-radius:7px;cursor:pointer;transition:all 0.2s;}
+  .algo-tab.active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,212,255,0.08);}
+  .algo-content{display:none;}
+  .algo-content.active{display:block;}
+  .banker-table{width:100%;border-collapse:collapse;font-size:0.76rem;margin-bottom:1rem;}
+  .banker-table th{text-align:left;padding:7px 8px;font-size:0.65rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--muted);border-bottom:1px solid var(--border);}
+  .banker-table td{padding:7px 8px;border-bottom:1px solid rgba(0,212,255,0.06);font-family:'JetBrains Mono',monospace;}
+  .banker-table input{width:44px;background:rgba(0,212,255,0.05);border:1px solid var(--border);color:var(--text);font-family:'JetBrains Mono',monospace;font-size:0.76rem;padding:3px 5px;border-radius:4px;outline:none;text-align:center;}
+  .banker-table input:focus{border-color:var(--cyan);}
+  .safe-badge{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;font-size:0.78rem;font-weight:700;margin-top:0.75rem;}
+  .safe-badge.safe{background:rgba(0,230,118,0.1);color:var(--green);border:1px solid rgba(0,230,118,0.3);}
+  .safe-badge.unsafe{background:rgba(255,59,59,0.1);color:var(--red);border:1px solid rgba(255,59,59,0.3);}
+  .concept-card{border-left:2px solid var(--cyan);padding:0.9rem 1.1rem;background:rgba(0,212,255,0.04);border-radius:0 10px 10px 0;margin-bottom:0.75rem;}
+  .concept-card h4{font-size:0.82rem;font-weight:700;margin-bottom:0.3rem;}
+  .concept-card p{font-size:0.76rem;color:var(--muted);line-height:1.6;}
+
+  /* LEARN */
+  .learn-layout{max-width:800px;margin:0 auto;padding:3rem 2rem;}
+  .learn-section{margin-bottom:4rem;}
+  .learn-tag{font-size:0.62rem;text-transform:uppercase;letter-spacing:0.15em;color:var(--cyan);font-family:'JetBrains Mono',monospace;margin-bottom:0.75rem;display:block;}
+  .learn-h2{font-size:1.55rem;font-weight:700;margin-bottom:1rem;}
+  .learn-p{font-size:0.9rem;color:var(--muted);line-height:1.8;margin-bottom:1rem;}
+  .compare-table{width:100%;border-collapse:collapse;font-size:0.8rem;margin-top:1rem;}
+  .compare-table th{padding:9px 13px;background:rgba(0,212,255,0.07);font-size:0.68rem;text-transform:uppercase;letter-spacing:0.07em;text-align:left;border-bottom:1px solid var(--border);}
+  .compare-table td{padding:9px 13px;border-bottom:1px solid rgba(0,212,255,0.06);}
+  .compare-table tr:last-child td{border-bottom:none;}
+  .tag-green{color:var(--green);font-weight:600;}
+  .tag-red{color:var(--red);font-weight:600;}
+  .tag-warn{color:#ffcc44;font-weight:600;}
+
+  /* PRESENTATION */
+  .pres-page{max-width:880px;margin:0 auto;padding:3rem 2rem;text-align:center;}
+  .pres-title{font-size:2.4rem;font-weight:800;margin-bottom:0.5rem;}
+  .pres-sub{color:var(--muted);font-size:0.95rem;margin-bottom:3rem;}
+  .pres-embed-box{border:2px dashed rgba(0,212,255,0.3);border-radius:16px;padding:3rem 2rem;background:rgba(0,212,255,0.03);margin-bottom:2rem;}
+  .pres-embed-box iframe{width:100%;height:500px;border:none;border-radius:10px;display:block;}
+  .pres-placeholder{padding:2rem 0;}
+  .pres-icon{font-size:2.8rem;margin-bottom:1rem;opacity:0.35;}
+  .pres-placeholder p{color:var(--muted);font-size:0.83rem;line-height:1.8;}
+  .pres-placeholder code{font-family:'JetBrains Mono',monospace;font-size:0.75rem;background:rgba(0,212,255,0.08);padding:2px 7px;border-radius:4px;color:var(--cyan);}
+  .pres-meta{display:inline-block;border:1px solid var(--border);border-radius:8px;padding:9px 18px;font-size:0.78rem;color:var(--muted);margin-bottom:2rem;}
+
+  /* FOOTER */
+  footer{border-top:1px solid var(--border);padding:1.5rem 2rem;text-align:center;font-size:0.72rem;color:var(--muted);position:relative;z-index:1;}
+
+  @media(max-width:700px){
+    .city-area{grid-template-columns:1fr;}
+    .stats{grid-template-columns:1fr 1fr;}
+    .nav-links{gap:0;}
+    .nav-btn{padding:6px 7px;font-size:0.65rem;}
+  }
+  ::-webkit-scrollbar{width:4px;}
+  ::-webkit-scrollbar-track{background:var(--bg);}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo" onclick="showPage('home')">
+    <div class="logo-icon"><span></span><span></span><span></span><span></span></div>
+    GRIDLOCK
+  </div>
+  <div class="nav-links">
+    <button class="nav-btn active" data-page="home" onclick="showPage('home')">Home</button>
+    <button class="nav-btn" data-page="simulator" onclick="showPage('simulator')">Simulator</button>
+    <button class="nav-btn" data-page="rag" onclick="showPage('rag')">Detect &amp; Fix</button>
+    <button class="nav-btn" data-page="learn" onclick="showPage('learn')">Learn</button>
+    <button class="nav-btn" data-page="presentation" onclick="showPage('presentation')">Presentation</button>
+  </div>
+</nav>
+
+<!-- ═══ HOME ═══ -->
+<div class="page active" id="page-home">
+  <div class="hero">
+    <div class="hero-badge"><span class="badge-dot"></span>Smart City OS Monitor — Live</div>
+    <h1>
+      <span class="line1">The City Is Thinking.</span>
+      <span class="line2">Two Systems Just Froze.</span>
+    </h1>
+    <p>GRIDLOCK visualises OS deadlocks through a Smart City where every system competes for survival. Watch it happen. Understand why. Learn to fix it.</p>
+    <div class="btn-row">
+      <button class="btn-primary" onclick="showPage('simulator')">Launch Simulator</button>
+      <button class="btn-ghost" onclick="showPage('learn')">What is a Deadlock?</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="stat-num">4</span><span class="stat-label">Coffman Conditions</span></div>
+      <div class="stat"><span class="stat-num">3</span><span class="stat-label">Fix Strategies</span></div>
+      <div class="stat"><span class="stat-num">&#8734;</span><span class="stat-label">City Scenarios</span></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">// The Smart City at Risk</div>
+    <div class="city-area">
+      <div>
+        <h2 class="section-h2">When Systems Fight for the Same Resource</h2>
+        <p class="section-p">Imagine Hospital AI and the Power Grid Controller both need Primary Power and Network Bandwidth to operate. Hospital AI grabs Power first. Power Grid grabs Bandwidth first. Now each waits for what the other holds. Neither yields. The city freezes.</p>
+      </div>
+      <div>
+        <svg viewBox="0 0 320 270" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;">
+          <defs>
+            <marker id="mh" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#00e676"/></marker>
+            <marker id="mr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#ff3b3b"/></marker>
+          </defs>
+          <rect x="18" y="18" width="112" height="52" rx="8" fill="rgba(0,212,255,0.07)" stroke="#00d4ff" stroke-width="1.5"/>
+          <text x="74" y="40" text-anchor="middle" font-family="Sora,sans-serif" font-size="9" fill="#00d4ff" font-weight="700">P1</text>
+          <text x="74" y="56" text-anchor="middle" font-family="Sora,sans-serif" font-size="8" fill="#6a8099">Hospital AI</text>
+          <rect x="190" y="18" width="112" height="52" rx="8" fill="rgba(0,212,255,0.07)" stroke="#00d4ff" stroke-width="1.5"/>
+          <text x="246" y="40" text-anchor="middle" font-family="Sora,sans-serif" font-size="9" fill="#00d4ff" font-weight="700">P2</text>
+          <text x="246" y="56" text-anchor="middle" font-family="Sora,sans-serif" font-size="8" fill="#6a8099">Power Grid</text>
+          <rect x="80" y="128" width="64" height="44" rx="6" fill="rgba(124,111,247,0.1)" stroke="#7c6ff7" stroke-width="1.5"/>
+          <text x="112" y="148" text-anchor="middle" font-family="monospace" font-size="8" fill="#7c6ff7" font-weight="700">R1</text>
+          <text x="112" y="162" text-anchor="middle" font-family="Sora,sans-serif" font-size="7" fill="#6a8099">Power</text>
+          <rect x="176" y="128" width="64" height="44" rx="6" fill="rgba(124,111,247,0.1)" stroke="#7c6ff7" stroke-width="1.5"/>
+          <text x="208" y="148" text-anchor="middle" font-family="monospace" font-size="8" fill="#7c6ff7" font-weight="700">R2</text>
+          <text x="208" y="162" text-anchor="middle" font-family="Sora,sans-serif" font-size="7" fill="#6a8099">Bandwidth</text>
+          <line x1="74" y1="70" x2="112" y2="128" stroke="#00e676" stroke-width="1.5" marker-end="url(#mh)"/>
+          <line x1="246" y1="70" x2="208" y2="128" stroke="#00e676" stroke-width="1.5" marker-end="url(#mh)"/>
+          <line x1="96" y1="46" x2="178" y2="140" stroke="#ff3b3b" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#mr)"/>
+          <line x1="222" y1="46" x2="144" y2="140" stroke="#ff3b3b" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#mr)"/>
+          <text x="160" y="210" text-anchor="middle" font-family="monospace" font-size="8.5" fill="#ff3b3b">CIRCULAR WAIT DETECTED</text>
+          <line x1="18" y1="240" x2="42" y2="240" stroke="#00e676" stroke-width="1.5" marker-end="url(#mh)"/>
+          <text x="48" y="244" font-family="Sora,sans-serif" font-size="8" fill="#6a8099">Holds</text>
+          <line x1="94" y1="240" x2="118" y2="240" stroke="#ff3b3b" stroke-width="1.5" stroke-dasharray="4,2" marker-end="url(#mr)"/>
+          <text x="124" y="244" font-family="Sora,sans-serif" font-size="8" fill="#6a8099">Waiting</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="divider"></div>
+    <div class="section-title">// Four Coffman Conditions</div>
+    <h2 class="section-h2" style="margin-bottom:0.4rem;">All Four Must Be Present</h2>
+    <p class="section-p">Remove even one and the city stays online.</p>
+    <div class="conditions-grid">
+      <div class="cond-card"><div class="cond-num">CONDITION 01</div><div class="cond-icon">&#128274;</div><h3>Mutual Exclusion</h3><p>A resource can only be held by one system at a time. The Hospital AI cannot share the Emergency Channel.</p></div>
+      <div class="cond-card"><div class="cond-num">CONDITION 02</div><div class="cond-icon">&#128075;</div><h3>Hold and Wait</h3><p>A system holds one resource while waiting for another. The Train holds the Data Bus but waits for Bandwidth.</p></div>
+      <div class="cond-card"><div class="cond-num">CONDITION 03</div><div class="cond-icon">&#128737;</div><h3>No Preemption</h3><p>Resources cannot be forcibly taken. Only the holding system can release them voluntarily.</p></div>
+      <div class="cond-card"><div class="cond-num">CONDITION 04</div><div class="cond-icon">&#128260;</div><h3>Circular Wait</h3><p>A closed chain: P1 waits for P2's resource, P2 waits for P1's. The loop never resolves.</p></div>
+    </div>
+  </div>
+  <footer>GRIDLOCK &mdash; An OS Concepts Project &mdash; Smart City Deadlock Visualizer</footer>
+</div>
+
+<!-- ═══ SIMULATOR ═══ -->
+<div class="page" id="page-simulator">
+  <div class="sim-layout">
+    <div>
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">City Resource Map</span>
+          <span id="simStatus" style="font-size:0.68rem;color:var(--green);font-family:'JetBrains Mono',monospace;">&#9679; NOMINAL</span>
+        </div>
+        <div class="panel-body">
+          <div id="dlAlert">
+            <div class="alert-head">&#9888; DEADLOCK DETECTED — CITY GRID CRITICAL</div>
+            <div class="alert-body">Circular wait confirmed. Immediate action required to prevent total blackout.</div>
+            <div class="fix-btns">
+              <button class="fix-btn" onclick="fixTerminate()">Terminate Process</button>
+              <button class="fix-btn" onclick="fixPreempt()">Preempt Resource</button>
+              <button class="fix-btn" onclick="resetSim()">Full Reset</button>
+            </div>
+          </div>
+          <canvas id="simCanvas" height="400"></canvas>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:1rem;">
+      <div class="panel">
+        <div class="panel-head"><span class="panel-title">Control Panel</span></div>
+        <div class="panel-body">
+          <div class="ctrl-group">
+            <span class="ctrl-label">Scenario</span>
+            <select id="scenarioSelect" onchange="loadScenario()">
+              <option value="0">Scenario 1 — Hospital vs Power Grid (2-way)</option>
+              <option value="1">Scenario 2 — Train / Traffic / Power (3-way)</option>
+              <option value="2">Scenario 3 — Full City Blackout (4-way)</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <span class="ctrl-label">Animation Speed</span>
+            <input type="range" id="speedRange" min="1" max="3" value="2" step="1">
+            <div class="speed-row"><span>Slow</span><span>Normal</span><span>Fast</span></div>
+          </div>
+          <div class="sim-btns">
+            <button class="sim-btn run" onclick="runSim()">&#9654; Run Simulation</button>
+            <button class="sim-btn" onclick="pauseSim()">&#9646;&#9646; Pause</button>
+            <button class="sim-btn danger" onclick="resetSim()">&#8634; Reset</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel" style="flex:1;">
+        <div class="panel-head"><span class="panel-title">System Log</span></div>
+        <div class="panel-body">
+          <div class="log" id="sysLog">
+            <span class="info">[SYSTEM] GRIDLOCK Monitor v2.0 ready.</span><br>
+            <span class="info">[SYSTEM] Select a scenario and press Run.</span><br>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer>GRIDLOCK &mdash; An OS Concepts Project &mdash; Smart City Deadlock Visualizer</footer>
+</div>
+
+<!-- ═══ DETECT & FIX ═══ -->
+<div class="page" id="page-rag">
+  <div class="rag-layout">
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Resource Allocation Graph Builder</span>
+        <span style="font-size:0.68rem;color:var(--muted);">Click nodes to connect</span>
+      </div>
+      <div class="panel-body">
+        <canvas id="ragCanvas" height="440"></canvas>
+        <div style="margin-top:0.75rem;display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="sim-btn" style="flex:1;" onclick="ragAddProcess()">+ Process</button>
+          <button class="sim-btn" style="flex:1;" onclick="ragAddResource()">+ Resource</button>
+          <button class="sim-btn" style="flex:1;" onclick="ragAutoDemo()">Auto Demo</button>
+          <button class="sim-btn danger" style="flex:1;" onclick="ragReset()">Clear</button>
+        </div>
+        <div id="ragStatus" style="margin-top:0.75rem;font-size:0.75rem;color:var(--muted);font-family:'JetBrains Mono',monospace;">Add nodes and click to draw edges.</div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:1rem;">
+      <div class="panel">
+        <div class="panel-head"><span class="panel-title">Algorithm Playground</span></div>
+        <div class="panel-body">
+          <div class="algo-tabs">
+            <button class="algo-tab active" onclick="switchAlgo(this,'banker')">Banker's</button>
+            <button class="algo-tab" onclick="switchAlgo(this,'prevention')">Prevention</button>
+            <button class="algo-tab" onclick="switchAlgo(this,'recovery')">Recovery</button>
+          </div>
+          <div class="algo-content active" id="algo-banker">
+            <p style="font-size:0.76rem;color:var(--muted);margin-bottom:0.75rem;">Edit Max Need. Banker's checks whether the system stays in a safe state.</p>
+            <table class="banker-table">
+              <thead><tr><th>Process</th><th>Alloc</th><th>Max</th><th>Need</th></tr></thead>
+              <tbody id="bankerBody"></tbody>
+            </table>
+            <button class="sim-btn run" onclick="runBanker()" style="width:100%;">Check Safe State</button>
+            <div id="bankerResult"></div>
+          </div>
+          <div class="algo-content" id="algo-prevention">
+            <p style="font-size:0.76rem;color:var(--muted);margin-bottom:1rem;">Eliminate at least one condition to prevent deadlock.</p>
+            <div class="concept-card"><h4>Remove Mutual Exclusion</h4><p>Allow sharing where possible. Use read-only locks for non-critical city sensors.</p></div>
+            <div class="concept-card"><h4>Remove Hold &amp; Wait</h4><p>Systems must declare all needed resources before starting — no partial acquisition.</p></div>
+            <div class="concept-card"><h4>Allow Preemption</h4><p>City OS can forcibly take resources from lower-priority systems when needed.</p></div>
+            <div class="concept-card"><h4>Remove Circular Wait</h4><p>Enforce global resource ordering. Always request R1 before R2. No cycle can form.</p></div>
+          </div>
+          <div class="algo-content" id="algo-recovery">
+            <p style="font-size:0.76rem;color:var(--muted);margin-bottom:1rem;">Deadlock has occurred. Choose a recovery strategy:</p>
+            <div class="concept-card" style="cursor:pointer;" onclick="recoverTerminate()"><h4>&#9889; Process Termination</h4><p>Abort one deadlocked process. Resources are freed and the rest of the city resumes.</p></div>
+            <div class="concept-card" style="cursor:pointer;margin-top:8px;" onclick="recoverPreempt()"><h4>&#128260; Resource Preemption</h4><p>Forcibly take a resource from a victim and give it to another. Roll back the victim.</p></div>
+            <div id="recoveryResult"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <footer>GRIDLOCK &mdash; An OS Concepts Project &mdash; Smart City Deadlock Visualizer</footer>
+</div>
+
+<!-- ═══ LEARN ═══ -->
+<div class="page" id="page-learn">
+  <div class="learn-layout">
+    <div class="learn-section">
+      <span class="learn-tag">// 01 — Definition</span>
+      <h2 class="learn-h2">What is a Deadlock?</h2>
+      <p class="learn-p">A deadlock is a state in an OS where two or more processes are permanently blocked, each waiting for a resource held by another in the set. No process can proceed, no resource is released, and the system halts indefinitely.</p>
+      <p class="learn-p">In our Smart City: if Hospital AI holds Power and waits for Bandwidth, while Power Grid holds Bandwidth and waits for Power — neither can proceed. The entire city grid freezes.</p>
+    </div>
+    <div class="learn-section">
+      <span class="learn-tag">// 02 — Coffman Conditions</span>
+      <h2 class="learn-h2">Four Necessary Conditions</h2>
+      <p class="learn-p">Deadlock requires ALL four simultaneously. Remove any one and deadlock cannot occur.</p>
+      <div class="concept-card"><h4>1. Mutual Exclusion</h4><p>At least one resource is non-sharable — only one process can use it at a time. Others must wait.</p></div>
+      <div class="concept-card"><h4>2. Hold and Wait</h4><p>A process holds at least one resource while waiting for more resources held by others.</p></div>
+      <div class="concept-card"><h4>3. No Preemption</h4><p>Resources cannot be forcibly taken. A process only releases resources voluntarily after completing its task.</p></div>
+      <div class="concept-card"><h4>4. Circular Wait</h4><p>A chain P1 waits for P2, P2 for P3, ..., Pn waits for P1. A closed loop with no exit.</p></div>
+    </div>
+    <div class="learn-section">
+      <span class="learn-tag">// 03 — Banker's Algorithm</span>
+      <h2 class="learn-h2">Deadlock Avoidance</h2>
+      <p class="learn-p">Dijkstra's Banker's Algorithm decides whether granting a resource request leaves the system in a safe state — one where all processes can still finish in some order.</p>
+      <p class="learn-p">If a safe sequence exists (P2 &#8594; P4 &#8594; P1 &#8594; P3 for example), the system is safe and the request is granted. If not, the request is denied until it is safe.</p>
+    </div>
+    <div class="learn-section">
+      <span class="learn-tag">// 04 — Comparison</span>
+      <h2 class="learn-h2">Deadlock vs Livelock vs Starvation</h2>
+      <table class="compare-table">
+        <thead><tr><th>Concept</th><th>State</th><th>Progress</th><th>Fix</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Deadlock</strong></td><td class="tag-red">Blocked</td><td class="tag-red">None</td><td>Terminate / Preempt</td></tr>
+          <tr><td><strong>Livelock</strong></td><td class="tag-warn">Active</td><td class="tag-warn">None</td><td>Randomize retry</td></tr>
+          <tr><td><strong>Starvation</strong></td><td class="tag-warn">Waiting</td><td class="tag-warn">Delayed</td><td>Priority aging</td></tr>
+          <tr><td><strong>Safe State</strong></td><td class="tag-green">Running</td><td class="tag-green">Guaranteed</td><td>Banker's check</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="learn-section">
+      <span class="learn-tag">// 05 — Real World</span>
+      <h2 class="learn-h2">Famous Deadlocks in History</h2>
+      <div class="concept-card"><h4>Therac-25 (1985&#8211;87)</h4><p>A race condition in the radiation therapy machine caused it to deliver lethal doses. Poor synchronisation between two concurrent tasks with no timeout logic.</p></div>
+      <div class="concept-card"><h4>MySQL InnoDB Deadlocks</h4><p>High-traffic databases regularly deadlock when multiple transactions lock rows in different orders. MySQL detects and auto-rolls back one transaction.</p></div>
+      <div class="concept-card"><h4>Java Thread Deadlocks</h4><p>Multithreaded Java apps deadlock when two threads call synchronised methods on each other's objects in opposite locking order.</p></div>
+    </div>
+  </div>
+  <footer>GRIDLOCK &mdash; An OS Concepts Project &mdash; Smart City Deadlock Visualizer</footer>
+</div>
+
+<!-- ═══ PRESENTATION ═══ -->
+<div class="page" id="page-presentation">
+  <div class="pres-page">
+    <div class="pres-meta">GRIDLOCK &mdash; OS Concepts Project &mdash; Barrett Hodgson University</div>
+    <h1 class="pres-title">Project Presentation</h1>
+    <p class="pres-sub">Slide deck for the Smart City Deadlock Visualizer</p>
+    <div class="pres-embed-box">
+      <!--
+        TO ADD YOUR PRESENTATION:
+        Delete the div below and paste your iframe here.
+
+        Google Slides: File > Share > Publish to web > Embed > copy iframe
+        PowerPoint Online: Share > Embed > copy iframe
+
+        Example:
+        <iframe src="https://docs.google.com/presentation/d/YOUR_ID/embed"
+          width="100%" height="500" frameborder="0" allowfullscreen></iframe>
+      -->
+      <div class="pres-placeholder">
+        <div class="pres-icon">&#128202;</div>
+        <p>Your presentation will appear here.</p>
+        <p style="margin-top:0.75rem;">Google Slides: <strong>File &#8594; Share &#8594; Publish to web &#8594; Embed</strong></p>
+        <p style="margin-top:0.5rem;">Replace the comment block above with: <code>&lt;iframe src="YOUR_URL"&gt;&lt;/iframe&gt;</code></p>
+      </div>
+    </div>
+    <div style="display:flex;gap:1rem;justify-content:center;flex-wrap:wrap;">
+      <button class="btn-ghost" onclick="showPage('simulator')">&#8592; Back to Simulator</button>
+      <button class="btn-primary" onclick="alert('Add your PDF download link to this button.')">Download PDF</button>
+    </div>
+  </div>
+  <footer>GRIDLOCK &mdash; An OS Concepts Project &mdash; Smart City Deadlock Visualizer</footer>
+</div>
+
+<script>
+// ── NAV ──────────────────────────────────────────────
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  document.querySelector('[data-page="' + id + '"]').classList.add('active');
+  window.scrollTo(0, 0);
+  if (id === 'simulator') setTimeout(initSim, 60);
+  if (id === 'rag') setTimeout(initRag, 60);
+}
+
+// ── SIMULATOR ────────────────────────────────────────
+const scenarios = [
+  {
+    procs: [
+      {id:'P1', name:'Hospital AI',    color:'#00d4ff', holds:[0], wants:[1]},
+      {id:'P2', name:'Power Grid',     color:'#7c6ff7', holds:[1], wants:[0]}
+    ],
+    res: [{id:'R1', name:'Primary Power'},{id:'R2', name:'Network BW'}]
+  },
+  {
+    procs: [
+      {id:'P1', name:'Hospital AI',    color:'#00d4ff', holds:[0], wants:[1]},
+      {id:'P2', name:'Train System',   color:'#7c6ff7', holds:[1], wants:[2]},
+      {id:'P3', name:'Traffic Mgmt',   color:'#00e676', holds:[2], wants:[0]}
+    ],
+    res: [{id:'R1', name:'Power'},{id:'R2', name:'Bandwidth'},{id:'R3', name:'Emergency Ch'}]
+  },
+  {
+    procs: [
+      {id:'P1', name:'Hospital AI',    color:'#00d4ff', holds:[0], wants:[1]},
+      {id:'P2', name:'Power Grid',     color:'#7c6ff7', holds:[1], wants:[2]},
+      {id:'P3', name:'Train System',   color:'#00e676', holds:[2], wants:[3]},
+      {id:'P4', name:'Traffic Mgmt',   color:'#ff8c42', holds:[3], wants:[0]}
+    ],
+    res: [{id:'R1', name:'Power'},{id:'R2', name:'Bandwidth'},{id:'R3', name:'Emergency'},{id:'R4', name:'Data Bus'}]
+  }
+];
+
+let simState = {running:false, deadlock:false, step:0, timer:null, scenario:0};
+let sCanvas, sCx;
+
+function initSim() {
+  sCanvas = document.getElementById('simCanvas');
+  sCx = sCanvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  sCanvas.width  = sCanvas.offsetWidth * dpr;
+  sCanvas.height = 400 * dpr;
+  sCx.scale(dpr, dpr);
+  drawSim(0);
+}
+
+function loadScenario() {
+  simState.scenario = parseInt(document.getElementById('scenarioSelect').value);
+  resetSim();
+}
+
+function drawSim(phase) {
+  if (!sCx) return;
+  const sc = scenarios[simState.scenario];
+  const W = sCanvas.offsetWidth || 680, H = 400;
+  sCx.clearRect(0, 0, W, H);
+  sCx.fillStyle = 'rgba(5,10,16,0.98)'; sCx.fillRect(0, 0, W, H);
+  // grid
+  sCx.strokeStyle = 'rgba(0,212,255,0.04)'; sCx.lineWidth = 1;
+  for (let x = 0; x < W; x += 32) { sCx.beginPath(); sCx.moveTo(x,0); sCx.lineTo(x,H); sCx.stroke(); }
+  for (let y = 0; y < H; y += 32) { sCx.beginPath(); sCx.moveTo(0,y); sCx.lineTo(W,y); sCx.stroke(); }
+
+  const np = sc.procs.length, nr = sc.res.length;
+  const pn = sc.procs.map((p,i) => ({x: W*(i+1)/(np+1), y:105, d:p}));
+  const rn = sc.res.map((r,i)   => ({x: W*(i+1)/(nr+1), y:305, d:r}));
+  const dl = simState.deadlock && phase > 1;
+
+  // arrows
+  sc.procs.forEach((p, pi) => {
+    p.holds.forEach(ri => {
+      if (ri < rn.length) arrow(sCx, pn[pi].x, pn[pi].y+42, rn[ri].x, rn[ri].y-32, dl?'#ff3b3b':'#00e676', false);
+    });
+    p.wants.forEach(ri => {
+      if (ri < rn.length) arrow(sCx, rn[ri].x, rn[ri].y+32, pn[pi].x, pn[pi].y+44, dl?'#ff6030':'#ffcc44', true);
+    });
+  });
+
+  // process nodes
+  pn.forEach(n => {
+    sCx.save();
+    sCx.shadowColor = dl ? '#ff3b3b' : n.d.color; sCx.shadowBlur = dl ? 26 : 14;
+    sCx.beginPath(); sCx.arc(n.x, n.y, 42, 0, Math.PI*2);
+    sCx.fillStyle = dl ? 'rgba(255,59,59,0.09)' : 'rgba(0,212,255,0.07)'; sCx.fill();
+    sCx.strokeStyle = dl ? '#ff3b3b' : n.d.color; sCx.lineWidth = 1.5; sCx.stroke();
+    sCx.restore();
+    sCx.fillStyle = dl ? '#ff3b3b' : n.d.color;
+    sCx.font = 'bold 11px Sora,sans-serif'; sCx.textAlign = 'center';
+    sCx.fillText(n.d.id, n.x, n.y - 8);
+    sCx.fillStyle = '#6a8099'; sCx.font = '8.5px Sora,sans-serif';
+    sCx.fillText(n.d.name, n.x, n.y + 8);
+    if (dl) { sCx.fillStyle = '#ff3b3b'; sCx.font = 'bold 8px Sora,sans-serif'; sCx.fillText('LOCKED', n.x, n.y + 22); }
+  });
+
+  // resource nodes (diamonds)
+  rn.forEach(n => {
+    const s = 32;
+    sCx.save();
+    sCx.shadowColor = dl ? '#ff3b3b' : '#7c6ff7'; sCx.shadowBlur = 12;
+    sCx.beginPath();
+    sCx.moveTo(n.x, n.y-s); sCx.lineTo(n.x+s, n.y); sCx.lineTo(n.x, n.y+s); sCx.lineTo(n.x-s, n.y); sCx.closePath();
+    sCx.fillStyle = dl ? 'rgba(255,59,59,0.09)' : 'rgba(124,111,247,0.1)'; sCx.fill();
+    sCx.strokeStyle = dl ? '#ff3b3b' : '#7c6ff7'; sCx.lineWidth = 1.5; sCx.stroke();
+    sCx.restore();
+    sCx.fillStyle = dl ? '#ff3b3b' : '#7c6ff7';
+    sCx.font = 'bold 10px monospace'; sCx.textAlign = 'center';
+    sCx.fillText(n.d.id, n.x, n.y - 5);
+    sCx.fillStyle = '#6a8099'; sCx.font = '8px Sora,sans-serif';
+    sCx.fillText(n.d.name, n.x, n.y + 9);
+  });
+
+  // legend
+  sCx.textAlign = 'left';
+  arrow(sCx, 16, H-16, 38, H-16, '#00e676', false);
+  sCx.fillStyle='#6a8099'; sCx.font='8.5px Sora,sans-serif'; sCx.fillText('Holds', 44, H-12);
+  arrow(sCx, 96, H-16, 118, H-16, '#ffcc44', true);
+  sCx.fillStyle='#6a8099'; sCx.fillText('Waiting', 124, H-12);
+  if (dl) {
+    arrow(sCx, 186, H-16, 208, H-16, '#ff3b3b', false);
+    sCx.fillStyle='#ff3b3b'; sCx.fillText('Deadlocked', 214, H-12);
+  }
+}
+
+function arrow(ctx, x1, y1, x2, y2, color, dashed) {
+  ctx.save();
+  ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+  ctx.setLineDash(dashed ? [5,3] : []);
+  ctx.beginPath(); ctx.moveTo(x1,y1); ctx.lineTo(x2,y2); ctx.stroke();
+  const a = Math.atan2(y2-y1, x2-x1);
+  ctx.setLineDash([]); ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2-9*Math.cos(a-0.4), y2-9*Math.sin(a-0.4));
+  ctx.lineTo(x2-9*Math.cos(a+0.4), y2-9*Math.sin(a+0.4));
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+function addLog(type, msg) {
+  const log = document.getElementById('sysLog');
+  const d = new Date();
+  const ts = `[${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}]`;
+  log.innerHTML += `<span class="${type}">${ts} ${msg}</span><br>`;
+  log.scrollTop = log.scrollHeight;
+}
+
+function runSim() {
+  if (simState.running) return;
+  simState.running = true; simState.step = 0; simState.deadlock = false;
+  document.getElementById('dlAlert').classList.remove('show');
+  setStatus('● RUNNING', '#ffcc44');
+  const spd = [2000, 1200, 600][parseInt(document.getElementById('speedRange').value)-1];
+  const sc = scenarios[simState.scenario];
+  const steps = [
+    () => { addLog('info', 'Simulation started. City systems initialising...'); drawSim(0); },
+    () => { sc.procs.forEach(p => p.holds.forEach(ri => addLog('ok', `${p.id} (${p.name}) acquired ${sc.res[ri].id} (${sc.res[ri].name}).`))); drawSim(1); },
+    () => { sc.procs.forEach(p => p.wants.forEach(ri => addLog('warn', `${p.id} requests ${sc.res[ri].id} — WAITING (held by another process).`))); drawSim(1); },
+    () => {
+      simState.deadlock = true;
+      addLog('err', '⚠ DEADLOCK DETECTED — Circular wait confirmed!');
+      addLog('err', '🔴 CITY STATUS: CRITICAL — All affected systems unresponsive.');
+      document.getElementById('dlAlert').classList.add('show');
+      setStatus('● DEADLOCK', '#ff3b3b');
+      drawSim(2);
+      simState.running = false;
+    }
+  ];
+  function next() {
+    if (simState.step < steps.length) {
+      steps[simState.step](); simState.step++;
+      if (simState.step < steps.length) simState.timer = setTimeout(next, spd);
+    }
+  }
+  next();
+}
+
+function setStatus(txt, color) {
+  const el = document.getElementById('simStatus');
+  el.textContent = txt; el.style.color = color;
+}
+function pauseSim() { clearTimeout(simState.timer); simState.running = false; setStatus('● PAUSED', '#6a8099'); }
+function resetSim() {
+  clearTimeout(simState.timer);
+  simState = {...simState, running:false, deadlock:false, step:0};
+  document.getElementById('dlAlert').classList.remove('show');
+  document.getElementById('sysLog').innerHTML = '<span class="info">[SYSTEM] Reset complete. Ready to run.</span><br>';
+  setStatus('● NOMINAL', '#00e676');
+  drawSim(0);
+}
+function fixTerminate() {
+  addLog('ok', 'Recovery: Process terminated. Resources freed. City resuming...');
+  document.getElementById('dlAlert').classList.remove('show');
+  simState.deadlock = false; setStatus('● RECOVERED', '#00e676'); drawSim(0);
+}
+function fixPreempt() {
+  addLog('ok', 'Recovery: Resource preempted from victim. Safe state restored. Systems online.');
+  document.getElementById('dlAlert').classList.remove('show');
+  simState.deadlock = false; setStatus('● RECOVERED', '#00e676'); drawSim(0);
+}
+
+// ── RAG ──────────────────────────────────────────────
+let rCanvas, rCx, rNodes=[], rEdges=[], rSel=null, rPc=0, rRc=0;
+const PIDS=['P1','P2','P3','P4'], RIDS=['R1','R2','R3','R4'];
+
+function initRag() {
+  rCanvas = document.getElementById('ragCanvas');
+  rCx = rCanvas.getContext('2d');
+  const dpr = window.devicePixelRatio || 1;
+  rCanvas.width  = rCanvas.offsetWidth * dpr;
+  rCanvas.height = 440 * dpr;
+  rCx.scale(dpr, dpr);
+  rCanvas.onclick = ragClick;
+  ragDraw();
+}
+
+function ragAddProcess()  { if(rPc>=4) return; rNodes.push({type:'proc', id:PIDS[rPc++], x:80+Math.random()*220, y:80+Math.random()*280, color:'#00d4ff'}); ragDraw(); ragCheck(); }
+function ragAddResource() { if(rRc>=4) return; rNodes.push({type:'res',  id:RIDS[rRc++], x:230+Math.random()*170, y:80+Math.random()*280, color:'#7c6ff7'}); ragDraw(); ragCheck(); }
+function ragReset()       { rNodes=[]; rEdges=[]; rPc=0; rRc=0; rSel=null; ragDraw(); document.getElementById('ragStatus').textContent='Graph cleared. Start adding nodes.'; }
+
+function ragAutoDemo() {
+  ragReset();
+  setTimeout(() => {
+    rNodes = [
+      {type:'proc', id:'P1', x:110, y:110, color:'#00d4ff'},
+      {type:'proc', id:'P2', x:110, y:330, color:'#00d4ff'},
+      {type:'res',  id:'R1', x:360, y:110, color:'#7c6ff7'},
+      {type:'res',  id:'R2', x:360, y:330, color:'#7c6ff7'},
+    ];
+    rPc=2; rRc=2;
+    rEdges = [
+      {from:rNodes[0], to:rNodes[2]},
+      {from:rNodes[1], to:rNodes[3]},
+      {from:rNodes[3], to:rNodes[0]},
+      {from:rNodes[2], to:rNodes[1]},
+    ];
+    ragDraw(); ragCheck();
+  }, 80);
+}
+
+function ragClick(e) {
+  const rect = rCanvas.getBoundingClientRect();
+  const dpr  = window.devicePixelRatio || 1;
+  const scX  = (rCanvas.width/dpr) / rect.width;
+  const scY  = (rCanvas.height/dpr) / rect.height;
+  const mx   = (e.clientX - rect.left) * scX;
+  const my   = (e.clientY - rect.top)  * scY;
+  const hit  = rNodes.find(n => Math.hypot(n.x-mx, n.y-my) < 28);
+  if (!hit) { rSel=null; ragDraw(); return; }
+  if (!rSel) { rSel=hit; ragDraw(); return; }
+  if (rSel !== hit) { rEdges.push({from:rSel, to:hit}); rSel=null; ragDraw(); ragCheck(); }
+  else { rSel=null; ragDraw(); }
+}
+
+function hasCycle() {
+  const adj = {};
+  rNodes.forEach(n => { adj[n.id] = []; });
+  rEdges.forEach(e => { if(adj[e.from.id]) adj[e.from.id].push(e.to.id); });
+  const vis={}, stk={};
+  function dfs(id) {
+    if (stk[id]) return true;
+    if (vis[id])  return false;
+    vis[id] = stk[id] = true;
+    for (const nb of (adj[id]||[])) if (dfs(nb)) return true;
+    stk[id] = false; return false;
+  }
+  return rNodes.some(n => dfs(n.id));
+}
+
+function ragCheck() {
+  const el = document.getElementById('ragStatus');
+  if (rEdges.length >= 2 && hasCycle())
+    el.innerHTML = '<span style="color:#ff3b3b;font-weight:700;">⚠ CYCLE DETECTED — Deadlock confirmed!</span>';
+  else if (rEdges.length > 0)
+    el.innerHTML = '<span style="color:#00e676;">&#10003; No cycle detected — system is safe.</span>';
+  else
+    el.textContent = 'Add nodes and click to draw edges between them.';
+}
+
+function ragDraw() {
+  if (!rCx) return;
+  const W = rCanvas.offsetWidth || 460, H = 440;
+  rCx.clearRect(0,0,W,H);
+  rCx.fillStyle='rgba(5,10,16,0.98)'; rCx.fillRect(0,0,W,H);
+  rCx.strokeStyle='rgba(0,212,255,0.04)'; rCx.lineWidth=1;
+  for(let x=0;x<W;x+=30){rCx.beginPath();rCx.moveTo(x,0);rCx.lineTo(x,H);rCx.stroke();}
+  for(let y=0;y<H;y+=30){rCx.beginPath();rCx.moveTo(0,y);rCx.lineTo(W,y);rCx.stroke();}
+  rEdges.forEach(e => arrow(rCx, e.from.x, e.from.y, e.to.x, e.to.y, 'rgba(0,212,255,0.7)', false));
+  rNodes.forEach(n => {
+    const sel = rSel === n;
+    rCx.save(); rCx.shadowColor=n.color; rCx.shadowBlur=sel?22:10;
+    if (n.type === 'proc') {
+      rCx.beginPath(); rCx.arc(n.x, n.y, 26, 0, Math.PI*2);
+      rCx.fillStyle='rgba(0,212,255,0.07)'; rCx.fill();
+      rCx.strokeStyle=sel?'#fff':n.color; rCx.lineWidth=sel?2.5:1.5; rCx.stroke();
+    } else {
+      const s=26;
+      rCx.beginPath(); rCx.moveTo(n.x,n.y-s); rCx.lineTo(n.x+s,n.y); rCx.lineTo(n.x,n.y+s); rCx.lineTo(n.x-s,n.y); rCx.closePath();
+      rCx.fillStyle='rgba(124,111,247,0.1)'; rCx.fill();
+      rCx.strokeStyle=sel?'#fff':n.color; rCx.lineWidth=sel?2.5:1.5; rCx.stroke();
+    }
+    rCx.restore();
+    rCx.fillStyle=n.color; rCx.font='bold 11px Sora,sans-serif'; rCx.textAlign='center';
+    rCx.fillText(n.id, n.x, n.y+4);
+  });
+  if (rSel) {
+    rCx.fillStyle='rgba(0,212,255,0.5)'; rCx.font='9px Sora,sans-serif'; rCx.textAlign='left';
+    rCx.fillText('Now click another node to connect', 10, H-12);
+  }
+}
+
+// ── BANKER'S ─────────────────────────────────────────
+const bData = [{p:'P1',alloc:1,max:3},{p:'P2',alloc:2,max:5},{p:'P3',alloc:1,max:2},{p:'P4',alloc:0,max:4}];
+const TOTAL = 8;
+
+function initBanker() {
+  document.getElementById('bankerBody').innerHTML = bData.map((r,i) =>
+    `<tr><td>${r.p}</td><td>${r.alloc}</td>
+     <td><input type="number" min="${r.alloc}" max="8" value="${r.max}" id="bmax${i}"
+          oninput="document.getElementById('bn${i}').textContent=Math.max(0,+this.value-${r.alloc})"></td>
+     <td id="bn${i}">${r.max-r.alloc}</td></tr>`
+  ).join('');
+}
+
+function runBanker() {
+  const alloc = bData.map(r => r.alloc);
+  const maxN  = bData.map((_,i) => parseInt(document.getElementById('bmax'+i).value) || bData[i].max);
+  const need  = maxN.map((m,i) => Math.max(0, m-alloc[i]));
+  let avail   = TOTAL - alloc.reduce((a,b)=>a+b,0);
+  const done  = bData.map(()=>false), seq=[];
+  let go=true;
+  while(go){ go=false; bData.forEach((_,i)=>{ if(!done[i]&&need[i]<=avail){done[i]=true;avail+=alloc[i];seq.push(bData[i].p);go=true;} }); }
+  const safe = seq.length===bData.length;
+  document.getElementById('bankerResult').innerHTML = safe
+    ? `<div class="safe-badge safe">&#10003; SAFE — Sequence: ${seq.join(' &rarr; ')}</div>`
+    : `<div class="safe-badge unsafe">&#10007; UNSAFE — Deadlock possible!</div>`;
+}
+
+function switchAlgo(btn, id) {
+  document.querySelectorAll('.algo-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.algo-content').forEach(c => c.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('algo-'+id).classList.add('active');
+}
+
+function recoverTerminate() { document.getElementById('recoveryResult').innerHTML='<div class="safe-badge safe">P2 terminated. R1 freed. City resumes operation.</div>'; }
+function recoverPreempt()   { document.getElementById('recoveryResult').innerHTML='<div class="safe-badge safe">R2 preempted from P1. Reallocated to P2. Safe state restored.</div>'; }
+
+// ── BOOT ─────────────────────────────────────────────
+initBanker();
+window.addEventListener('resize', () => {
+  if (document.getElementById('page-simulator').classList.contains('active')) initSim();
+  if (document.getElementById('page-rag').classList.contains('active')) initRag();
+});
+</script>
+</body>
+</html>
